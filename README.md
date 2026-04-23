@@ -30,7 +30,7 @@ pod 'RiviumPushVoip', '~> 0.1'
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Rivium-co/rivium-push-voip-ios-sdk.git", from: "0.1.0")
+    .package(url: "https://github.com/Rivium-co/rivium-push-voip-ios-sdk.git", from: "0.1.1")
 ]
 ```
 
