@@ -37,12 +37,29 @@ public struct VoipCallData {
 
     /// Create from push payload dictionary
     public static func fromPayload(_ payload: [AnyHashable: Any], config: VoipConfig) -> VoipCallData? {
-        guard let callId = payload[config.callIdKey] as? String else { return nil }
+        // Try top-level first, then check nested "data" dictionary
+        let effectivePayload: [AnyHashable: Any]
+        if payload[config.callIdKey] != nil || payload[config.callerNameKey] != nil {
+            effectivePayload = payload
+        } else if let nested = payload["data"] as? [AnyHashable: Any] {
+            effectivePayload = nested
+        } else {
+            effectivePayload = payload
+        }
 
-        let callerName = payload[config.callerNameKey] as? String ?? "Unknown"
-        let callerId = payload[config.callerIdKey] as? String
-        let callerAvatar = payload[config.callerAvatarKey] as? String
-        let callType = payload[config.callTypeKey] as? String ?? "audio"
+        let callId = effectivePayload[config.callIdKey] as? String
+            ?? effectivePayload["callId"] as? String
+            ?? UUID().uuidString
+        let callerName = effectivePayload[config.callerNameKey] as? String
+            ?? effectivePayload["callerName"] as? String
+            ?? "Unknown"
+        let callerId = effectivePayload[config.callerIdKey] as? String
+            ?? effectivePayload["callerId"] as? String
+        let callerAvatar = effectivePayload[config.callerAvatarKey] as? String
+            ?? effectivePayload["callerAvatar"] as? String
+        let callType = effectivePayload[config.callTypeKey] as? String
+            ?? effectivePayload["callType"] as? String
+            ?? "audio"
 
         // Convert payload to [String: Any]
         var payloadDict: [String: Any] = [:]

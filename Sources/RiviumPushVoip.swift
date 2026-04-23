@@ -177,10 +177,11 @@ public class RiviumPushVoip: NSObject {
     /// Handle incoming push payload
     public func handlePushPayload(_ payload: [AnyHashable: Any]) -> Bool {
         guard let callData = VoipCallData.fromPayload(payload, config: config) else {
-            print("[RiviumPushVoip] Invalid push payload - missing call_id")
+            print("[RiviumPushVoip] Invalid push payload - could not parse call data")
             return false
         }
 
+        print("[RiviumPushVoip] Handling VoIP push - callId: \(callData.callId), caller: \(callData.callerName)")
         showIncomingCall(callData: callData)
         return true
     }

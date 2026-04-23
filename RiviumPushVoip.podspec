@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'RiviumPushVoip'
-  s.version          = '0.1.1'
+  s.version          = '0.1.2'
   s.summary          = 'Rivium Push VoIP SDK for iOS with CallKit support'
   s.description      = <<-DESC
     Rivium Push VoIP SDK provides native incoming call UI for iOS using CallKit.
