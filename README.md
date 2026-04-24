@@ -8,9 +8,11 @@ Native incoming call UI for iOS using CallKit and PushKit. Add real-time calling
 - PushKit VoIP push handling (wakes app even when killed)
 - Customizable caller info (name, avatar, call type)
 - Audio and video call support
+- Flexible payload parsing (supports nested data, snake_case and camelCase keys)
 - Call timeout handling
 - China/restricted region fallback (local notification instead of CallKit)
 - Custom ringtone support
+- Cold start handling (app launched from incoming call)
 
 ## Requirements
 
@@ -30,7 +32,7 @@ pod 'RiviumPushVoip', '~> 0.1'
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Rivium-co/rivium-push-voip-ios-sdk.git", from: "0.1.1")
+    .package(url: "https://github.com/Rivium-co/rivium-push-voip-ios-sdk.git", from: "0.1.2")
 ]
 ```
 
@@ -57,50 +59,54 @@ RiviumPushVoip.shared.delegate = self
 RiviumPushVoip.shared.registerForVoIPPushes()
 ```
 
-### 3. Handle Callbacks
+### 3. Handle PushKit in AppDelegate
+
+```swift
+import PushKit
+import RiviumPushVoip
+
+extension AppDelegate: PKPushRegistryDelegate {
+    func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
+        // Send VoIP token to your server
+        let token = pushCredentials.token.map { String(format: "%02x", $0) }.joined()
+        sendTokenToServer(token)
+    }
+
+    func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
+                       for type: PKPushType, completion: @escaping () -> Void) {
+        guard type == .voIP else { completion(); return }
+
+        // SDK handles payload parsing and CallKit reporting
+        RiviumPushVoip.shared.handlePushPayload(payload.dictionaryPayload)
+        completion()
+    }
+}
+```
+
+### 4. Handle Callbacks
 
 ```swift
 extension AppDelegate: RiviumPushVoipDelegate {
     func voip(_ voip: RiviumPushVoip, didAcceptCall callData: VoipCallData) {
-        // User accepted the call — connect to your calling service (Jitsi, WebRTC, etc.)
-        print("Call accepted: \(callData.callerName)")
+        // User accepted — connect to your calling service (Jitsi, WebRTC, etc.)
     }
 
     func voip(_ voip: RiviumPushVoip, didDeclineCall callData: VoipCallData) {
-        // User declined the call
-        print("Call declined: \(callData.callerName)")
+        // User declined
     }
 
     func voip(_ voip: RiviumPushVoip, didTimeoutCall callData: VoipCallData) {
         // Call timed out (no answer)
-        print("Call timed out: \(callData.callerName)")
     }
 
     func voip(_ voip: RiviumPushVoip, didReceiveIncomingCall callData: VoipCallData) {
         // CallKit unavailable (e.g., China) — show your own call UI
-        print("Incoming call (no CallKit): \(callData.callerName)")
     }
 
     func voip(_ voip: RiviumPushVoip, didFailWithError error: String) {
         print("VoIP error: \(error)")
     }
 }
-```
-
-### 4. Show Incoming Call
-
-When you receive a VoIP push via Rivium Push SDK:
-
-```swift
-let callData = VoipCallData(
-    callId: "call_123",
-    callerName: "John Doe",
-    callerId: "user_456",
-    callerAvatar: "https://example.com/avatar.jpg",
-    callType: "video"
-)
-
-RiviumPushVoip.shared.showIncomingCall(callData: callData)
 ```
 
 ### 5. Manage Calls
@@ -132,28 +138,49 @@ let config = VoipConfig(
 )
 ```
 
-## Push Payload Format
+## Push Payload
 
-Send a push with this data format from your server:
+The SDK supports flexible payload formats. All of the following work:
 
+**Flat payload (snake_case):**
 ```json
 {
     "call_id": "unique_call_id",
     "caller_name": "John Doe",
-    "caller_id": "user_456",
-    "caller_avatar": "https://example.com/avatar.jpg",
     "call_type": "video"
 }
 ```
 
-The payload keys are configurable via `VoipConfig`.
+**Flat payload (camelCase):**
+```json
+{
+    "callId": "unique_call_id",
+    "callerName": "John Doe",
+    "callType": "video"
+}
+```
+
+**Nested payload (from Rivium Push server):**
+```json
+{
+    "title": "Incoming Call",
+    "body": "John Doe is calling",
+    "data": {
+        "type": "voip_call",
+        "callerName": "John Doe",
+        "callerId": "user_456",
+        "callType": "video"
+    }
+}
+```
+
+The `call_id` field is optional — a UUID is generated automatically if not provided. Payload keys are configurable via `VoipConfig`.
 
 ## Cold Start Handling
 
 ```swift
 // Check if app was launched from a VoIP call
 if let initialCall = RiviumPushVoip.shared.getInitialCall() {
-    // Navigate to call screen
     showCallScreen(callData: initialCall)
     RiviumPushVoip.shared.clearInitialCall()
 }
@@ -171,7 +198,7 @@ func voip(_ voip: RiviumPushVoip, didReceiveIncomingCall callData: VoipCallData)
 
 ## Used With
 
-This SDK works alongside [RiviumPush SDK](https://github.com/Rivium-co/rivium-push-ios-sdk) for push delivery. RiviumPush handles the VoIP push registration and delivery, this SDK handles the CallKit UI.
+This SDK works alongside [RiviumPush SDK](https://github.com/Rivium-co/rivium-push-ios-sdk) for push delivery. To trigger a VoIP call, send a push with `data.type = "voip_call"` — the server routes it via PushKit instead of regular APNs.
 
 ## Links
 
